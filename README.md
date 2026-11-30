@@ -105,6 +105,6 @@ se-playground/
 - Currently managing a 15+ person team doing $38K/week — still writing code on the side
 - Equally comfortable in a technical deep-dive and a customer call
 
-[linkedin.com/in/halilaybarr](https://linkedin.com/in/halilaybarr) · halilaybar0@gmail.com
+[linkedin.com/in/halil-aybar](https://www.linkedin.com/in/halil-aybar) · halilaybar0@gmail.com
 
 

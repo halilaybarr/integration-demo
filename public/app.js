@@ -16,6 +16,10 @@ let isJsonVisible = false;
 let isSearching = false;
 let lastQuery = '';
 let lastRawJson = '';
+const livePlaygroundContext = {
+    explorer: null,
+    webhook: null
+};
 
 searchBtn.addEventListener('click', performSearch);
 searchInput.addEventListener('keydown', (e) => {
@@ -191,6 +195,14 @@ function updateTelemetry({ status, statusText, totalMs, upstreamMs, tokenCache, 
         ? `${rateRemaining}/${rateLimit} left`
         : '—';
     telemetryRequestId.textContent = requestId || '—';
+
+    if (status) {
+        livePlaygroundContext.explorer = {
+            status,
+            tokenCache: tokenCache || null,
+            requestId: requestId || null
+        };
+    }
 }
 
 async function readJsonResponse(response) {
@@ -402,7 +414,8 @@ async function sendMessage() {
             },
             body: JSON.stringify({
                 message: message,
-                history: chatHistory
+                history: chatHistory,
+                playgroundContext: livePlaygroundContext
             })
         });
 
@@ -757,6 +770,12 @@ async function verifyCurrentWebhook() {
         const logEventName = res.ok
             ? `webhook.verified (${data?.eventType || 'event'})`
             : `webhook.${data?.reason || 'rejected'}`;
+        livePlaygroundContext.webhook = {
+            status: res.status,
+            reason: res.ok ? 'verified' : (data?.reason || null),
+            eventType: data?.eventType || webhookEventSelect?.value || null,
+            requestId: requestId !== '—' ? requestId : null
+        };
         appendWebhookDashboardLog({
             eventName: logEventName,
             statusCode: res.status,

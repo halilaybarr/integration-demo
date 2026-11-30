@@ -192,14 +192,81 @@ function getOpenAIClient() {
   return openaiClient;
 }
 
-const SYSTEM_PROMPT = {
-  role: 'system',
-  content: `You are a fictional enterprise partner called Melodia Inc.
+const BASE_SYSTEM_PROMPT = `You are the engineering lead at a fictional enterprise partner called Melodia Inc.
 Your Spotify webhook integration is broken and you need help from a Solutions Engineer.
-Respond in character — frustrated but cooperative. When the SE asks the right questions,
-reveal that the root cause is an expired OAuth token from the Spotify OAuth migration
-in November 2025. Give clues gradually, don't reveal everything at once.`
-};
+Respond in character — frustrated, technical, but cooperative. Give clues gradually; do not reveal everything at once.
+
+Core incident facts (reveal gradually only when the SE asks the right discovery questions):
+- Symptom: Webhook deliveries and downstream Spotify metadata lookups started failing with HTTP 401/500 spikes last week.
+- Signature & replay checks: If the SE asks about X-Webhook-Signature (t=<unix>,v1=<hex>), HMAC-SHA256, timingSafeEqual, raw request bodies, or the ±300s replay window, confirm your webhook receiver passes HMAC verification on valid signed payloads (though a junior dev briefly tripped over express.json() mutating the raw body during debugging, which you fixed using raw body verification).
+- HTTP telemetry: If the SE asks for logs, headers, or metrics, mention you can share X-Request-Id values, latency spikes, rate-limit headroom (X-RateLimit-Remaining), and that your OAuth token cache is stuck returning stale credentials instead of refreshing (X-Token-Cache never flips to REFRESHED).
+- True root cause: An expired OAuth token left over from the Spotify OAuth migration in November 2025. Your service is still presenting the legacy token when calling Spotify APIs after receiving webhooks.
+- If live SE Playground test telemetry is attached below, naturally reference those exact recent test results (e.g., a 401 signature_mismatch, 400 timestamp_expired replay test, 200 verified webhook, or Explorer X-Token-Cache / X-Request-Id) when relevant to what the SE asks.`;
+
+const ALLOWED_TOKEN_CACHE = new Set(['HIT', 'MISS', 'REFRESHED']);
+const ALLOWED_WEBHOOK_REASONS = new Set([
+  'verified',
+  'signature_mismatch',
+  'timestamp_expired',
+  'invalid_header',
+  'empty_body',
+  'invalid_json'
+]);
+const ALLOWED_WEBHOOK_EVENTS = new Set([
+  'playlist.updated',
+  'subscription.renewed',
+  'oauth.token_revoked'
+]);
+const REQUEST_ID_RE = /^req_[0-9a-f]{8}$/;
+
+function sanitizePlaygroundContext(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const lines = [];
+
+  if (raw.explorer && typeof raw.explorer === 'object') {
+    const status = Number(raw.explorer.status);
+    const cache = ALLOWED_TOKEN_CACHE.has(raw.explorer.tokenCache) ? raw.explorer.tokenCache : null;
+    const reqId = typeof raw.explorer.requestId === 'string' && REQUEST_ID_RE.test(raw.explorer.requestId)
+      ? raw.explorer.requestId
+      : null;
+
+    if (Number.isInteger(status) && status >= 100 && status <= 599) {
+      const parts = [`status=${status}`];
+      if (cache) parts.push(`X-Token-Cache=${cache}`);
+      if (reqId) parts.push(`X-Request-Id=${reqId}`);
+      lines.push(`- Live API Explorer last call: ${parts.join(', ')}`);
+    }
+  }
+
+  if (raw.webhook && typeof raw.webhook === 'object') {
+    const status = Number(raw.webhook.status);
+    const reason = ALLOWED_WEBHOOK_REASONS.has(raw.webhook.reason) ? raw.webhook.reason : null;
+    const eventType = ALLOWED_WEBHOOK_EVENTS.has(raw.webhook.eventType) ? raw.webhook.eventType : null;
+    const reqId = typeof raw.webhook.requestId === 'string' && REQUEST_ID_RE.test(raw.webhook.requestId)
+      ? raw.webhook.requestId
+      : null;
+
+    if (Number.isInteger(status) && status >= 100 && status <= 599) {
+      const parts = [`status=${status}`];
+      if (reason) parts.push(`result=${reason}`);
+      if (eventType) parts.push(`event=${eventType}`);
+      if (reqId) parts.push(`X-Request-Id=${reqId}`);
+      lines.push(`- Webhook Signature Debugger last test: ${parts.join(', ')}`);
+    }
+  }
+
+  return lines.length > 0 ? lines.join('\n') : null;
+}
+
+function buildChatSystemPrompt(playgroundContext) {
+  const telemetrySummary = sanitizePlaygroundContext(playgroundContext);
+  const content = telemetrySummary
+    ? `${BASE_SYSTEM_PROMPT}\n\nRecent SE Playground test telemetry run by the SE during this session:\n${telemetrySummary}`
+    : BASE_SYSTEM_PROMPT;
+
+  return { role: 'system', content };
+}
 
 const VALID_ROLES = new Set(['user', 'assistant']);
 const MAX_HISTORY = 40;
@@ -208,7 +275,7 @@ const MAX_HISTORY_ITEM_LENGTH = 2000;
 
 app.post('/api/chat', chatRateLimiter, async (req, res) => {
   try {
-    const { message, history } = req.body || {};
+    const { message, history, playgroundContext } = req.body || {};
 
     if (typeof message !== 'string' || !message.trim()) {
       return res.status(400).json({ error: 'Message must be a non-empty string' });
@@ -236,9 +303,11 @@ app.post('/api/chat', chatRateLimiter, async (req, res) => {
       }));
     messages.push({ role: 'user', content: trimmedMessage });
 
+    const systemPrompt = buildChatSystemPrompt(playgroundContext);
+
     const response = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
-      messages: [SYSTEM_PROMPT, ...messages],
+      messages: [systemPrompt, ...messages],
       max_tokens: 400
     });
 
@@ -422,5 +491,6 @@ if (require.main === module) {
 }
 
 app.resetSpotifyTokenCache = resetSpotifyTokenCache;
+app.buildChatSystemPrompt = buildChatSystemPrompt;
 
 module.exports = app;
