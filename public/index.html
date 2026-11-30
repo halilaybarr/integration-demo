@@ -3,53 +3,87 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SE Playground - Halil Aybar</title>
+    <meta name="description" content="SE Playground by Halil Aybar — Solutions Engineer portfolio featuring a live Spotify API OAuth proxy, HTTP telemetry inspector, AI troubleshooting simulator, and HMAC-SHA256 webhook verifier.">
+    <title>Halil Aybar — SE Playground · Solutions Engineer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
     <!-- Sticky Navigation -->
-    <nav class="nav">
+    <nav class="nav" aria-label="Primary">
         <div class="nav-container">
             <a href="#hero" class="nav-brand">SE Playground</a>
             <ul class="nav-links">
-                <li><a href="#hero">Home</a></li>
                 <li><a href="#explorer">API Explorer</a></li>
                 <li><a href="#simulator">SE Simulator</a></li>
                 <li><a href="#dashboard">Dashboard</a></li>
                 <li><a href="#webhooks">Webhooks</a></li>
-                <li><a href="/resume">Resume</a></li>
+                <li><a href="/resume" class="nav-resume-link">Resume</a></li>
             </ul>
         </div>
     </nav>
 
+    <main>
     <!-- Hero Section -->
-    <section id="hero" class="hero">
+    <header id="hero" class="hero">
         <div class="container">
-            <h1 class="hero-title">Halil Aybar</h1>
-            <p class="hero-tagline">APIs, customers, and the chaos in between.</p>
-            <div class="hero-cta">
-                <a href="#explorer" class="btn btn-primary">Try the Explorer</a>
-                <a href="/resume" class="btn btn-secondary">View Resume</a>
+            <div class="hero-content">
+                <p class="hero-eyebrow">Solutions Engineer &middot; Full-Stack Developer &middot; Seattle, WA</p>
+                <h1 class="hero-title">Halil Aybar</h1>
+                <p class="hero-tagline">APIs, customers, and the chaos in between.</p>
+                <p class="hero-summary">
+                    An interactive Solutions Engineering workbench &mdash; real Spotify OAuth proxy telemetry, AI customer ticket roleplay, incident monitoring, and server-verified HMAC-SHA256 webhooks.
+                </p>
+                <div class="hero-cta">
+                    <a href="#explorer" class="btn btn-primary">Launch API Explorer</a>
+                    <a href="#webhooks" class="btn btn-secondary">Test HMAC Webhooks</a>
+                    <a href="/resume" class="btn btn-ghost">View Resume &rarr;</a>
+                </div>
+            </div>
+
+            <div class="hero-index" aria-label="Interactive Demos">
+                <a href="#explorer" class="index-card">
+                    <span class="index-num">01</span>
+                    <span class="index-name">Live API Explorer</span>
+                    <span class="index-desc">Spotify OAuth cache telemetry, latency, cURL &amp; Postman v2.1 export.</span>
+                </a>
+                <a href="#simulator" class="index-card">
+                    <span class="index-num">02</span>
+                    <span class="index-name">SE Ticket Simulator</span>
+                    <span class="index-desc">AI enterprise customer roleplay wired to your live test telemetry.</span>
+                </a>
+                <a href="#dashboard" class="index-card">
+                    <span class="index-num">03</span>
+                    <span class="index-name">Health Dashboard</span>
+                    <span class="index-desc">Uptime KPIs, 7-day webhook chart, incident toggle &amp; live event stream.</span>
+                </a>
+                <a href="#webhooks" class="index-card">
+                    <span class="index-num">04</span>
+                    <span class="index-name">Webhook Verifier</span>
+                    <span class="index-desc">Real raw-body HMAC-SHA256 (<code>timingSafeEqual</code>) &amp; replay checks.</span>
+                </a>
             </div>
         </div>
-    </section>
+    </header>
 
     <!-- Live API Explorer -->
     <section id="explorer" class="section">
         <div class="container">
-            <h2 class="section-title">Live API Explorer</h2>
-            <p class="section-subtitle">Search Spotify's catalog in real-time</p>
+            <div class="section-header">
+                <span class="section-index">01 / API Consumption &amp; Diagnostics</span>
+                <h2 class="section-title">Live API Explorer</h2>
+                <p class="section-subtitle">Query Spotify’s catalog through the Node/Express OAuth proxy and inspect live HTTP headers, token caching, and reproducible exports.</p>
+            </div>
             
             <div class="search-bar">
                 <input 
                     type="text" 
                     id="search-input" 
                     class="search-input" 
-                    placeholder="Search for tracks or artists..."
+                    placeholder="Search tracks or artists (try &quot;Daft Punk&quot; or &quot;Kaytranada&quot;)..."
                     autocomplete="off"
                 >
                 <button id="search-btn" class="btn btn-primary">Search</button>
@@ -73,7 +107,7 @@
                 <div class="results-panel">
                     <h3 class="panel-title">Results</h3>
                     <div id="results-container" class="results-container">
-                        <p class="empty-state">Enter a search query to see results</p>
+                        <p class="empty-state">Enter a search query to inspect live API results and OAuth cache telemetry.</p>
                     </div>
                 </div>
 
@@ -94,16 +128,34 @@
     <!-- SE Scenario Simulator -->
     <section id="simulator" class="section section-dark">
         <div class="container">
-            <h2 class="section-title">SE Scenario Simulator</h2>
-            <p class="section-subtitle">You're the Solutions Engineer. Melodia Inc. just filed a support ticket — their Spotify webhooks stopped working. Ask the right questions to find the root cause.</p>
+            <div class="section-header">
+                <span class="section-index">02 / Customer Discovery &amp; Triage</span>
+                <h2 class="section-title">SE Scenario Simulator</h2>
+                <p class="section-subtitle">You're the Solutions Engineer. Melodia Inc. opened an escalation — their Spotify webhooks stopped working. Ask sharp discovery questions to isolate the root cause.</p>
+            </div>
             
             <div class="chat-container">
+                <div class="chat-header">
+                    <div class="chat-ticket-meta">
+                        <span class="ticket-id">TICKET #MEL-408</span>
+                        <span class="ticket-account">Melodia Inc. &middot; Enterprise Webhook Escalation</span>
+                    </div>
+                    <button id="reset-chat-btn" type="button" class="btn btn-small">Reset Chat</button>
+                </div>
+
                 <div id="chat-messages" class="chat-messages">
                     <div class="message assistant-message">
                         <div class="message-content">
-                            👋 Hi! I'm the engineering team at Melodia Inc. We've been experiencing issues with our Spotify webhook integration since last week. Can you help us debug this?
+                            Hi! I'm the engineering lead at Melodia Inc. Our Spotify webhook integration started throwing failures last week and our customers are noticing. Can you help us debug this?
                         </div>
                     </div>
+                </div>
+
+                <div class="chat-starters" aria-label="Quick discovery questions">
+                    <span class="chat-starters-label">Try asking:</span>
+                    <button type="button" class="starter-chip" data-prompt="What HTTP status codes and X-Request-Id headers are you seeing in your logs?">Status codes &amp; Request IDs</button>
+                    <button type="button" class="starter-chip" data-prompt="Are your X-Webhook-Signature HMAC-SHA256 checks passing on the raw request body?">Check HMAC signatures</button>
+                    <button type="button" class="starter-chip" data-prompt="Did anything change with your Spotify OAuth token refresh or cache recently?">Check OAuth token refresh</button>
                 </div>
                 
                 <div class="chat-input-container">
@@ -111,7 +163,7 @@
                         type="text" 
                         id="chat-input" 
                         class="chat-input" 
-                        placeholder="Type your debugging question..."
+                        placeholder="Ask a discovery or debugging question..."
                         autocomplete="off"
                     >
                     <button id="send-btn" class="btn btn-primary">Send</button>
@@ -123,8 +175,11 @@
     <!-- Integration Health Dashboard -->
     <section id="dashboard" class="section">
         <div class="container">
-            <h2 class="section-title">Integration Health Dashboard</h2>
-            <p class="section-subtitle">A mock integration dashboard — try triggering an incident.</p>
+            <div class="section-header">
+                <span class="section-index">03 / Observability &amp; Incident Response</span>
+                <h2 class="section-title">Integration Health Dashboard</h2>
+                <p class="section-subtitle">Trigger a simulated outage or run real verifications in Section 04 to stream live HTTP events into the table below.</p>
+            </div>
             
             <div class="kpi-grid">
                 <div class="kpi-card">
@@ -175,8 +230,11 @@
     <!-- Webhook Signature & Replay Debugger -->
     <section id="webhooks" class="section section-dark">
         <div class="container">
-            <h2 class="section-title">Webhook Signature &amp; Replay Debugger</h2>
-            <p class="section-subtitle">Real server-side HMAC-SHA256 verification (<code>crypto.timingSafeEqual</code>) with &plusmn;5-minute replay protection &mdash; tamper with a single byte to see it fail.</p>
+            <div class="section-header">
+                <span class="section-index">04 / Security &amp; Payload Integrity</span>
+                <h2 class="section-title">Webhook Signature &amp; Replay Debugger</h2>
+                <p class="section-subtitle">Real server-side HMAC-SHA256 verification (<code>crypto.timingSafeEqual</code>) with &plusmn;5-minute replay protection &mdash; tamper with a single byte to see it fail.</p>
+            </div>
 
             <div class="webhook-presets">
                 <button id="preset-valid-btn" type="button" class="btn btn-primary">Sign &amp; Send Valid (200)</button>
@@ -253,6 +311,7 @@
             </div>
         </div>
     </section>
+    </main>
 
     <footer class="footer">
         <div class="container">

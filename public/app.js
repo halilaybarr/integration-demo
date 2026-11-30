@@ -379,6 +379,8 @@ function displayJSON(data) {
 const chatMessages = document.getElementById('chat-messages');
 const chatInput = document.getElementById('chat-input');
 const sendBtn = document.getElementById('send-btn');
+const resetChatBtn = document.getElementById('reset-chat-btn');
+const starterChips = document.querySelectorAll('.starter-chip');
 
 const initialGreeting = chatMessages.querySelector('.assistant-message .message-content')?.textContent?.trim();
 let chatHistory = initialGreeting
@@ -390,6 +392,29 @@ sendBtn.addEventListener('click', sendMessage);
 chatInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') sendMessage();
 });
+
+starterChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+        if (isSending) return;
+        const prompt = chip.getAttribute('data-prompt');
+        if (!prompt) return;
+        chatInput.value = prompt;
+        sendMessage();
+    });
+});
+
+if (resetChatBtn) {
+    resetChatBtn.addEventListener('click', () => {
+        if (isSending) return;
+        chatMessages.replaceChildren();
+        chatHistory = [];
+        if (initialGreeting) {
+            addMessageToChat('assistant', initialGreeting);
+            chatHistory.push({ role: 'assistant', content: initialGreeting });
+        }
+        chatInput.focus();
+    });
+}
 
 async function sendMessage() {
     if (isSending) return;
