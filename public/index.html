@@ -20,6 +20,7 @@
                 <li><a href="#explorer">API Explorer</a></li>
                 <li><a href="#simulator">SE Simulator</a></li>
                 <li><a href="#dashboard">Dashboard</a></li>
+                <li><a href="#webhooks">Webhooks</a></li>
                 <li><a href="/resume">Resume</a></li>
             </ul>
         </div>
@@ -166,6 +167,88 @@
                         <tbody id="event-log-body">
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Webhook Signature & Replay Debugger -->
+    <section id="webhooks" class="section section-dark">
+        <div class="container">
+            <h2 class="section-title">Webhook Signature &amp; Replay Debugger</h2>
+            <p class="section-subtitle">Real server-side HMAC-SHA256 verification (<code>crypto.timingSafeEqual</code>) with &plusmn;5-minute replay protection &mdash; tamper with a single byte to see it fail.</p>
+
+            <div class="webhook-presets">
+                <button id="preset-valid-btn" type="button" class="btn btn-primary">Sign &amp; Send Valid (200)</button>
+                <button id="preset-tamper-btn" type="button" class="btn btn-danger">Tamper Payload (401)</button>
+                <button id="preset-replay-btn" type="button" class="btn btn-secondary">Simulate Replay Attack (400)</button>
+            </div>
+
+            <div class="webhook-grid">
+                <div class="webhook-panel">
+                    <div class="panel-header">
+                        <h3 class="panel-title">Outgoing Signed Webhook</h3>
+                        <button id="webhook-copy-curl-btn" type="button" class="btn btn-small">Copy cURL</button>
+                    </div>
+
+                    <div class="webhook-field">
+                        <label class="webhook-label" for="webhook-event-select">Event Template</label>
+                        <select id="webhook-event-select" class="webhook-select">
+                            <option value="playlist.updated">playlist.updated</option>
+                            <option value="subscription.renewed">subscription.renewed</option>
+                            <option value="oauth.token_revoked">oauth.token_revoked</option>
+                        </select>
+                    </div>
+
+                    <div class="webhook-field">
+                        <label class="webhook-label" for="webhook-signature-input">X-Webhook-Signature Header</label>
+                        <div class="webhook-input-row">
+                            <input id="webhook-signature-input" type="text" class="webhook-input" placeholder="t=...,v1=..." autocomplete="off">
+                            <button id="webhook-resign-btn" type="button" class="btn btn-small">Re-Sign</button>
+                        </div>
+                    </div>
+
+                    <div class="webhook-field">
+                        <label class="webhook-label" for="webhook-payload-input">Raw JSON Request Body</label>
+                        <textarea id="webhook-payload-input" class="webhook-textarea" spellcheck="false"></textarea>
+                        <span class="webhook-hint">Signed over exact raw bytes (<code>t.&lt;rawBody&gt;</code>) &mdash; editing even whitespace invalidates the HMAC until re-signed.</span>
+                    </div>
+
+                    <div class="webhook-actions">
+                        <button id="webhook-verify-btn" type="button" class="btn btn-primary">Verify Webhook</button>
+                    </div>
+                </div>
+
+                <div class="webhook-panel">
+                    <div class="panel-header">
+                        <h3 class="panel-title">Server Verification Trace</h3>
+                        <span id="webhook-status-pill" class="telemetry-pill telemetry-idle">READY</span>
+                    </div>
+
+                    <div class="webhook-meta">
+                        <span class="telemetry-item">Latency: <strong id="webhook-latency">&mdash;</strong></span>
+                        <span class="telemetry-item">Request ID: <code id="webhook-request-id">&mdash;</code></span>
+                    </div>
+
+                    <ul class="webhook-checks">
+                        <li class="webhook-check">
+                            <span>1. Signature Header Format (<code>t=&lt;unix&gt;,v1=&lt;hex&gt;</code>)</span>
+                            <span id="webhook-check-header" class="webhook-check-badge check-idle">PENDING</span>
+                        </li>
+                        <li class="webhook-check">
+                            <span>2. Replay Protection Window (<code>|now - t| &le; 300s</code>)</span>
+                            <span id="webhook-check-replay" class="webhook-check-badge check-idle">PENDING</span>
+                        </li>
+                        <li class="webhook-check">
+                            <span>3. Constant-Time HMAC-SHA256 (<code>timingSafeEqual</code>)</span>
+                            <span id="webhook-check-hmac" class="webhook-check-badge check-idle">PENDING</span>
+                        </li>
+                    </ul>
+
+                    <div class="webhook-field">
+                        <span class="webhook-label">Server Response</span>
+                        <pre id="webhook-response-pre" class="webhook-response-pre">Click a preset above or hit "Verify Webhook" to run live HMAC-SHA256 verification against POST /api/webhooks/verify.</pre>
+                    </div>
                 </div>
             </div>
         </div>

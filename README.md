@@ -12,9 +12,10 @@ Search for an artist, then head to the SE Simulator and try to debug a broken we
 
 | Section | What it does |
 |---------|-------------|
-| 🔍 **Live API Explorer** | Real Spotify API search — results as cards + raw JSON toggle |
+| 🔍 **Live API Explorer** | Real Spotify API search — cards, live HTTP telemetry, raw JSON, `cURL` & Postman v2.1 export |
 | 🤖 **SE Scenario Simulator** | AI roleplay: debug a broken webhook with a fictional enterprise customer |
-| 📊 **Integration Health Dashboard** | Mock monitoring — KPIs, charts, event log, incident simulation |
+| 📊 **Integration Health Dashboard** | Monitoring KPIs, Chart.js webhook timeline, incident simulation, and live event log |
+| 🔐 **Webhook Signature & Replay Debugger** | Real server-side `HMAC-SHA256` (`crypto.timingSafeEqual`) & ±5-min replay verifier |
 
 ---
 
@@ -28,6 +29,9 @@ You're the SE. Chat with "Melodia Inc." — a fictional customer whose Spotify w
 
 ### 📊 Integration Health Dashboard
 Uptime, latency, error rate, a Chart.js webhook timeline, and a live event log. Hit **Trigger Incident** to simulate a 500 spike and watch the dashboard react.
+
+### 🔐 Webhook Signature & Replay Debugger
+Sign and verify real incoming webhooks against `POST /api/webhooks/verify` over raw request bytes using `HMAC-SHA256`, constant-time comparison (`crypto.timingSafeEqual`), and a ±300s replay-protection window. One-click presets let visitors test valid delivery (`200`), payload tampering (`401`), and replay attacks (`400`)—and log each real result into the dashboard event table.
 
 ---
 

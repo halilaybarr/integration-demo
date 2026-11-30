@@ -594,6 +594,159 @@ body {
     color: var(--error-red);
 }
 
+/* Webhook Signature & Replay Debugger */
+.webhook-presets {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 28px;
+}
+
+.webhook-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.webhook-panel {
+    background-color: var(--bg-card);
+    border-radius: 12px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.webhook-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.webhook-label {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-secondary);
+}
+
+.webhook-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.webhook-select,
+.webhook-input,
+.webhook-textarea {
+    width: 100%;
+    background-color: var(--bg-dark);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    color: var(--text-primary);
+    padding: 10px 12px;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.webhook-select {
+    font-family: 'Inter', sans-serif;
+}
+
+.webhook-select:focus,
+.webhook-input:focus,
+.webhook-textarea:focus {
+    outline: none;
+    border-color: var(--spotify-green);
+}
+
+.webhook-textarea {
+    min-height: 180px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.webhook-hint {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.webhook-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.webhook-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.webhook-checks {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.webhook-check {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    font-size: 13px;
+}
+
+.webhook-check-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.check-idle {
+    background-color: var(--bg-card);
+    color: var(--text-secondary);
+}
+
+.check-pass {
+    background-color: rgba(29, 185, 84, 0.2);
+    color: var(--spotify-green);
+}
+
+.check-fail {
+    background-color: rgba(226, 33, 52, 0.2);
+    color: var(--error-red);
+}
+
+.webhook-response-pre {
+    background-color: var(--bg-dark);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 12px;
+    color: #e6e6e6;
+    overflow-x: auto;
+    max-height: 280px;
+    overflow-y: auto;
+    line-height: 1.5;
+}
+
 /* Footer */
 .footer {
     padding: 40px 0;
@@ -648,7 +801,8 @@ body {
         font-size: 36px;
     }
 
-    .explorer-content {
+    .explorer-content,
+    .webhook-grid {
         grid-template-columns: 1fr;
     }
 

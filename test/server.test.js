@@ -145,3 +145,86 @@ test('POST /api/chat validates empty message and returns telemetry headers', asy
     server.close();
   }
 });
+
+test('POST /api/webhooks/sign and /verify enforce HMAC-SHA256 and replay protection', async () => {
+  const { server, baseUrl } = await startTestServer();
+  const payload = JSON.stringify({ id: 'evt_1', event: 'playlist.updated', amount: 4900 });
+
+  try {
+    // 1. Valid signed payload -> 200 verified
+    const signRes = await fetch(`${baseUrl}/api/webhooks/sign`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload })
+    });
+    assert.equal(signRes.status, 200);
+    const { signatureHeader } = await signRes.json();
+    assert.match(signatureHeader, /^t=\d+,v1=[0-9a-f]{64}$/);
+
+    const validRes = await fetch(`${baseUrl}/api/webhooks/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Webhook-Signature': signatureHeader
+      },
+      body: payload
+    });
+    assert.equal(validRes.status, 200);
+    assert.equal(validRes.headers.get('x-webhook-verified'), 'true');
+    const validBody = await validRes.json();
+    assert.equal(validBody.verified, true);
+    assert.equal(validBody.eventType, 'playlist.updated');
+    assert.deepEqual(validBody.checks, { headerFormat: true, replayWindow: true, signatureMatch: true });
+
+    // 2. Tampered raw body -> 401 signature_mismatch
+    const tamperedPayload = payload.replace('4900', '0');
+    const tamperRes = await fetch(`${baseUrl}/api/webhooks/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Webhook-Signature': signatureHeader
+      },
+      body: tamperedPayload
+    });
+    assert.equal(tamperRes.status, 401);
+    assert.equal(tamperRes.headers.get('x-webhook-verified'), 'false');
+    const tamperBody = await tamperRes.json();
+    assert.equal(tamperBody.reason, 'signature_mismatch');
+    assert.deepEqual(tamperBody.checks, { headerFormat: true, replayWindow: true, signatureMatch: false });
+
+    // 3. Stale timestamp (-600s) -> 400 timestamp_expired
+    const staleSignRes = await fetch(`${baseUrl}/api/webhooks/sign`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload, timestampOffsetSec: -600 })
+    });
+    const staleSigned = await staleSignRes.json();
+    const replayRes = await fetch(`${baseUrl}/api/webhooks/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Webhook-Signature': staleSigned.signatureHeader
+      },
+      body: payload
+    });
+    assert.equal(replayRes.status, 400);
+    const replayBody = await replayRes.json();
+    assert.equal(replayBody.reason, 'timestamp_expired');
+    assert.deepEqual(replayBody.checks, { headerFormat: true, replayWindow: false, signatureMatch: false });
+
+    // 4. Malformed signature header -> 400 invalid_header
+    const badHeaderRes = await fetch(`${baseUrl}/api/webhooks/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Webhook-Signature': 'bad-header'
+      },
+      body: payload
+    });
+    assert.equal(badHeaderRes.status, 400);
+    const badHeaderBody = await badHeaderRes.json();
+    assert.equal(badHeaderBody.reason, 'invalid_header');
+  } finally {
+    server.close();
+  }
+});

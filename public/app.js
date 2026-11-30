@@ -628,3 +628,226 @@ seedEvents.forEach(({ event, ms, minsAgo }) => {
         responseTime: ms
     }));
 });
+
+/* Webhook Signature & Replay Debugger */
+const webhookEventSelect = document.getElementById('webhook-event-select');
+const webhookSignatureInput = document.getElementById('webhook-signature-input');
+const webhookPayloadInput = document.getElementById('webhook-payload-input');
+const webhookResignBtn = document.getElementById('webhook-resign-btn');
+const webhookVerifyBtn = document.getElementById('webhook-verify-btn');
+const webhookCopyCurlBtn = document.getElementById('webhook-copy-curl-btn');
+const presetValidBtn = document.getElementById('preset-valid-btn');
+const presetTamperBtn = document.getElementById('preset-tamper-btn');
+const presetReplayBtn = document.getElementById('preset-replay-btn');
+
+const webhookStatusPill = document.getElementById('webhook-status-pill');
+const webhookLatencyEl = document.getElementById('webhook-latency');
+const webhookRequestIdEl = document.getElementById('webhook-request-id');
+const webhookCheckHeader = document.getElementById('webhook-check-header');
+const webhookCheckReplay = document.getElementById('webhook-check-replay');
+const webhookCheckHmac = document.getElementById('webhook-check-hmac');
+const webhookResponsePre = document.getElementById('webhook-response-pre');
+
+const WEBHOOK_TEMPLATES = {
+    'playlist.updated': () => JSON.stringify({
+        id: 'evt_8f92a1c4',
+        event: 'playlist.updated',
+        partner: 'Melodia Inc.',
+        data: {
+            playlist_id: '37i9dQZF1DXcBWIGoYBM5M',
+            tracks_added: 3,
+            plan: 'enterprise'
+        }
+    }, null, 2),
+    'subscription.renewed': () => JSON.stringify({
+        id: 'evt_4b19d7e2',
+        event: 'subscription.renewed',
+        partner: 'Melodia Inc.',
+        data: {
+            customer_id: 'cus_melodia_001',
+            amount_cents: 4900,
+            currency: 'USD'
+        }
+    }, null, 2),
+    'oauth.token_revoked': () => JSON.stringify({
+        id: 'evt_9c31f0a8',
+        event: 'oauth.token_revoked',
+        partner: 'Melodia Inc.',
+        data: {
+            client_id: 'melodia_prod_app',
+            reason: 'migration_cutover',
+            action_required: 'reauthenticate'
+        }
+    }, null, 2)
+};
+
+function setCheckBadge(el, state) {
+    if (state === true) {
+        el.textContent = 'PASS';
+        el.className = 'webhook-check-badge check-pass';
+    } else if (state === false) {
+        el.textContent = 'FAIL';
+        el.className = 'webhook-check-badge check-fail';
+    } else {
+        el.textContent = 'PENDING';
+        el.className = 'webhook-check-badge check-idle';
+    }
+}
+
+async function signWebhookPayload(rawPayload, timestampOffsetSec = 0) {
+    const res = await fetch('/api/webhooks/sign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payload: rawPayload, timestampOffsetSec })
+    });
+    const data = await readJsonResponse(res);
+    if (!res.ok || !data?.signatureHeader) {
+        throw new Error(data?.error || 'Failed to sign payload');
+    }
+    return data;
+}
+
+function appendWebhookDashboardLog({ eventName, statusCode, isError, ms }) {
+    const row = createEventRow({
+        timestamp: formatTs(0),
+        event: eventName,
+        statusCode: String(statusCode),
+        isError,
+        responseTime: `${ms}ms`
+    });
+    eventLogBody.insertBefore(row, eventLogBody.firstChild);
+    while (eventLogBody.children.length > 8) {
+        eventLogBody.removeChild(eventLogBody.lastChild);
+    }
+}
+
+async function verifyCurrentWebhook() {
+    const rawPayload = webhookPayloadInput.value;
+    const signatureHeader = webhookSignatureInput.value.trim();
+
+    webhookVerifyBtn.disabled = true;
+    webhookVerifyBtn.textContent = 'Verifying...';
+    const startedAt = performance.now();
+
+    try {
+        const res = await fetch('/api/webhooks/verify', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Webhook-Signature': signatureHeader
+            },
+            body: rawPayload
+        });
+        const elapsedMs = Math.max(1, Math.round(performance.now() - startedAt));
+        const data = await readJsonResponse(res);
+        const requestId = res.headers.get('X-Request-Id') || data?.requestId || '—';
+
+        webhookStatusPill.textContent = `${res.status} ${res.ok ? 'VERIFIED' : (res.status === 401 ? 'INVALID SIGNATURE' : 'REJECTED')}`;
+        webhookStatusPill.className = `telemetry-pill ${res.ok ? 'telemetry-ok' : (res.status === 401 ? 'telemetry-error' : 'telemetry-warn')}`;
+        webhookLatencyEl.textContent = `${elapsedMs}ms`;
+        webhookRequestIdEl.textContent = requestId;
+
+        const checks = data?.checks || {};
+        setCheckBadge(webhookCheckHeader, checks.headerFormat);
+        setCheckBadge(webhookCheckReplay, checks.headerFormat ? checks.replayWindow : null);
+        setCheckBadge(webhookCheckHmac, (checks.headerFormat && checks.replayWindow) ? checks.signatureMatch : null);
+
+        webhookResponsePre.textContent = JSON.stringify(data || { error: 'Empty response' }, null, 2);
+
+        const logEventName = res.ok
+            ? `webhook.verified (${data?.eventType || 'event'})`
+            : `webhook.${data?.reason || 'rejected'}`;
+        appendWebhookDashboardLog({
+            eventName: logEventName,
+            statusCode: res.status,
+            isError: !res.ok,
+            ms: elapsedMs
+        });
+    } catch (error) {
+        webhookStatusPill.textContent = 'NETWORK ERR';
+        webhookStatusPill.className = 'telemetry-pill telemetry-error';
+        webhookResponsePre.textContent = JSON.stringify({ error: error.message }, null, 2);
+    } finally {
+        webhookVerifyBtn.disabled = false;
+        webhookVerifyBtn.textContent = 'Verify Webhook';
+    }
+}
+
+async function loadAndSignEvent(eventKey) {
+    const builder = WEBHOOK_TEMPLATES[eventKey] || WEBHOOK_TEMPLATES['playlist.updated'];
+    const raw = builder();
+    webhookPayloadInput.value = raw;
+    try {
+        const signed = await signWebhookPayload(raw, 0);
+        webhookSignatureInput.value = signed.signatureHeader;
+    } catch (error) {
+        webhookSignatureInput.value = '';
+        webhookResponsePre.textContent = JSON.stringify({ error: error.message }, null, 2);
+    }
+}
+
+if (webhookEventSelect) {
+    loadAndSignEvent(webhookEventSelect.value);
+
+    webhookEventSelect.addEventListener('change', () => {
+        loadAndSignEvent(webhookEventSelect.value);
+    });
+
+    webhookResignBtn.addEventListener('click', async () => {
+        try {
+            webhookResignBtn.disabled = true;
+            const signed = await signWebhookPayload(webhookPayloadInput.value, 0);
+            webhookSignatureInput.value = signed.signatureHeader;
+            webhookResignBtn.textContent = 'Re-Signed!';
+            setTimeout(() => { webhookResignBtn.textContent = 'Re-Sign'; }, 1200);
+        } catch (error) {
+            webhookResponsePre.textContent = JSON.stringify({ error: error.message }, null, 2);
+        } finally {
+            webhookResignBtn.disabled = false;
+        }
+    });
+
+    webhookVerifyBtn.addEventListener('click', verifyCurrentWebhook);
+
+    presetValidBtn.addEventListener('click', async () => {
+        await loadAndSignEvent(webhookEventSelect.value);
+        await verifyCurrentWebhook();
+    });
+
+    presetTamperBtn.addEventListener('click', async () => {
+        await loadAndSignEvent(webhookEventSelect.value);
+        // Alter the raw JSON body AFTER signing to trigger a real HMAC-SHA256 mismatch
+        const original = webhookPayloadInput.value;
+        webhookPayloadInput.value = original.includes('"enterprise"')
+            ? original.replace('"enterprise"', '"enterprise_tampered"')
+            : original.includes('4900')
+                ? original.replace('4900', '0')
+                : original.replace('"migration_cutover"', '"spoofed_reason"');
+        await verifyCurrentWebhook();
+    });
+
+    presetReplayBtn.addEventListener('click', async () => {
+        const builder = WEBHOOK_TEMPLATES[webhookEventSelect.value] || WEBHOOK_TEMPLATES['playlist.updated'];
+        const raw = builder();
+        webhookPayloadInput.value = raw;
+        try {
+            const signed = await signWebhookPayload(raw, -600);
+            webhookSignatureInput.value = signed.signatureHeader;
+            await verifyCurrentWebhook();
+        } catch (error) {
+            webhookResponsePre.textContent = JSON.stringify({ error: error.message }, null, 2);
+        }
+    });
+
+    webhookCopyCurlBtn.addEventListener('click', () => {
+        const singleLinePayload = webhookPayloadInput.value.replace(/'/g, "'\\''");
+        const sig = webhookSignatureInput.value.trim();
+        const cmd = [
+            `curl -i -X POST "${window.location.origin}/api/webhooks/verify" \\`,
+            `  -H "Content-Type: application/json" \\`,
+            `  -H "X-Webhook-Signature: ${sig}" \\`,
+            `  --data-raw '${singleLinePayload}'`
+        ].join('\n');
+        copyTextWithFeedback(cmd, webhookCopyCurlBtn, 'Copied cURL!');
+    });
+}

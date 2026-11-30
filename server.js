@@ -8,7 +8,6 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '32kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.use('/api', (req, res, next) => {
@@ -17,6 +16,9 @@ app.use('/api', (req, res, next) => {
   res.set('X-Request-Id', requestId);
   next();
 });
+
+app.use('/api/webhooks/verify', express.text({ type: ['application/json', 'text/plain'], limit: '32kb' }));
+app.use(express.json({ limit: '32kb' }));
 
 function createRateLimiter({ windowMs, max }) {
   const hits = new Map();
@@ -55,6 +57,7 @@ function createRateLimiter({ windowMs, max }) {
 
 const searchRateLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 30 });
 const chatRateLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 20 });
+const webhookRateLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 40 });
 
 async function parseJsonSafe(response) {
   const text = await response.text();
@@ -251,6 +254,165 @@ app.post('/api/chat', chatRateLimiter, async (req, res) => {
     console.error('Error calling OpenAI:', error);
     res.status(500).json({ error: 'Failed to generate response. Please try again.' });
   }
+});
+
+const WEBHOOK_DEMO_SECRET = process.env.WEBHOOK_DEMO_SECRET || 'whsec_se_playground_demo_2026';
+const WEBHOOK_TOLERANCE_SEC = 300;
+const MAX_WEBHOOK_PAYLOAD_LENGTH = 16000;
+
+function computeWebhookSignature(timestamp, rawBody) {
+  return crypto
+    .createHmac('sha256', WEBHOOK_DEMO_SECRET)
+    .update(`${timestamp}.${rawBody}`, 'utf8')
+    .digest('hex');
+}
+
+function parseWebhookSignatureHeader(headerValue) {
+  if (typeof headerValue !== 'string' || !headerValue.trim()) return null;
+
+  const parts = {};
+  for (const segment of headerValue.split(',')) {
+    const idx = segment.indexOf('=');
+    if (idx === -1) continue;
+    const key = segment.slice(0, idx).trim();
+    const value = segment.slice(idx + 1).trim();
+    if (key && value) parts[key] = value;
+  }
+
+  if (!/^\d+$/.test(parts.t || '') || !/^[0-9a-f]{64}$/i.test(parts.v1 || '')) {
+    return null;
+  }
+
+  return {
+    timestamp: Number(parts.t),
+    signature: parts.v1.toLowerCase()
+  };
+}
+
+app.post('/api/webhooks/sign', webhookRateLimiter, (req, res) => {
+  const { payload, timestampOffsetSec } = req.body || {};
+
+  if (typeof payload !== 'string' || !payload.trim()) {
+    return res.status(400).json({ error: 'Payload must be a non-empty raw JSON string' });
+  }
+
+  if (payload.length > MAX_WEBHOOK_PAYLOAD_LENGTH) {
+    return res.status(400).json({ error: `Payload is too long (max ${MAX_WEBHOOK_PAYLOAD_LENGTH} characters)` });
+  }
+
+  const offset = Number.isFinite(Number(timestampOffsetSec))
+    ? Math.trunc(Number(timestampOffsetSec))
+    : 0;
+  const timestamp = Math.floor(Date.now() / 1000) + offset;
+  const signature = computeWebhookSignature(timestamp, payload);
+
+  res.json({
+    timestamp,
+    signatureHeader: `t=${timestamp},v1=${signature}`,
+    algorithm: 'HMAC-SHA256',
+    toleranceSec: WEBHOOK_TOLERANCE_SEC,
+    requestId: req.requestId
+  });
+});
+
+app.post('/api/webhooks/verify', webhookRateLimiter, (req, res) => {
+  const rawBody = typeof req.body === 'string' ? req.body : '';
+  const signatureHeader = req.get('X-Webhook-Signature') || '';
+
+  if (!rawBody.trim()) {
+    res.set('X-Webhook-Verified', 'false');
+    return res.status(400).json({
+      verified: false,
+      reason: 'empty_body',
+      error: 'Webhook request body cannot be empty.',
+      checks: { headerFormat: false, replayWindow: false, signatureMatch: false },
+      requestId: req.requestId
+    });
+  }
+
+  const parsedHeader = parseWebhookSignatureHeader(signatureHeader);
+  if (!parsedHeader) {
+    res.set('X-Webhook-Verified', 'false');
+    return res.status(400).json({
+      verified: false,
+      reason: 'invalid_header',
+      error: 'Missing or malformed X-Webhook-Signature header. Expected format: t=<unix_sec>,v1=<64_hex_chars>.',
+      checks: { headerFormat: false, replayWindow: false, signatureMatch: false },
+      requestId: req.requestId
+    });
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const ageSeconds = nowSec - parsedHeader.timestamp;
+  res.set('X-Webhook-Age-Sec', String(ageSeconds));
+
+  if (Math.abs(ageSeconds) > WEBHOOK_TOLERANCE_SEC) {
+    res.set('X-Webhook-Verified', 'false');
+    return res.status(400).json({
+      verified: false,
+      reason: 'timestamp_expired',
+      error: `Timestamp outside ±${WEBHOOK_TOLERANCE_SEC}s replay protection window (delta: ${ageSeconds}s).`,
+      timestamp: parsedHeader.timestamp,
+      ageSeconds,
+      toleranceSec: WEBHOOK_TOLERANCE_SEC,
+      checks: { headerFormat: true, replayWindow: false, signatureMatch: false },
+      requestId: req.requestId
+    });
+  }
+
+  const expectedHex = computeWebhookSignature(parsedHeader.timestamp, rawBody);
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  const providedBuf = Buffer.from(parsedHeader.signature, 'hex');
+  const signatureMatch = expectedBuf.length === providedBuf.length
+    && crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+  if (!signatureMatch) {
+    res.set('X-Webhook-Verified', 'false');
+    return res.status(401).json({
+      verified: false,
+      reason: 'signature_mismatch',
+      error: 'HMAC-SHA256 signature mismatch. The raw payload was altered after signing or signed with a different secret.',
+      timestamp: parsedHeader.timestamp,
+      ageSeconds,
+      algorithm: 'HMAC-SHA256',
+      timingSafe: true,
+      checks: { headerFormat: true, replayWindow: true, signatureMatch: false },
+      requestId: req.requestId
+    });
+  }
+
+  let eventType = 'unknown';
+  try {
+    const parsedBody = JSON.parse(rawBody);
+    if (parsedBody && typeof parsedBody.event === 'string') {
+      eventType = parsedBody.event;
+    }
+  } catch {
+    res.set('X-Webhook-Verified', 'false');
+    return res.status(400).json({
+      verified: false,
+      reason: 'invalid_json',
+      error: 'Signature matched, but raw body is not valid JSON.',
+      timestamp: parsedHeader.timestamp,
+      ageSeconds,
+      checks: { headerFormat: true, replayWindow: true, signatureMatch: true },
+      requestId: req.requestId
+    });
+  }
+
+  res.set('X-Webhook-Verified', 'true');
+  return res.status(200).json({
+    verified: true,
+    eventType,
+    timestamp: parsedHeader.timestamp,
+    ageSeconds,
+    toleranceSec: WEBHOOK_TOLERANCE_SEC,
+    algorithm: 'HMAC-SHA256',
+    timingSafe: true,
+    rawByteLength: Buffer.byteLength(rawBody, 'utf8'),
+    checks: { headerFormat: true, replayWindow: true, signatureMatch: true },
+    requestId: req.requestId
+  });
 });
 
 if (require.main === module) {
