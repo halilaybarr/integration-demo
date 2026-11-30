@@ -21,7 +21,7 @@ Search for an artist, then head to the SE Simulator and try to debug a broken we
 ## ✨ Features
 
 ### 🔍 Live API Explorer
-Hits the real Spotify API. Search any artist or track, get results as cards, toggle the raw JSON if you want to see what's actually coming back.
+Hits the real Spotify API. Search any artist or track, get results as cards, inspect live HTTP diagnostics (status code, upstream latency, OAuth token cache `HIT`/`MISS`/`REFRESHED`, rate-limit quota, and `X-Request-Id`), toggle/copy raw JSON, or export a ready-to-run `cURL` command or Postman Collection v2.1.
 
 ### 🤖 SE Scenario Simulator
 You're the SE. Chat with "Melodia Inc." — a fictional customer whose Spotify webhooks stopped working. The AI plays the customer and drops clues as you ask the right questions. See if you can find the root cause.

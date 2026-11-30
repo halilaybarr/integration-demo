@@ -1,4 +1,5 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express');
 const path = require('path');
 const OpenAI = require('openai');
@@ -9,6 +10,13 @@ const PORT = process.env.PORT || 3000;
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '32kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+app.use('/api', (req, res, next) => {
+  const requestId = `req_${crypto.randomBytes(4).toString('hex')}`;
+  req.requestId = requestId;
+  res.set('X-Request-Id', requestId);
+  next();
+});
 
 function createRateLimiter({ windowMs, max }) {
   const hits = new Map();
@@ -30,6 +38,11 @@ function createRateLimiter({ windowMs, max }) {
     }
 
     entry.count += 1;
+    const remaining = Math.max(0, max - entry.count);
+    res.set('X-RateLimit-Limit', String(max));
+    res.set('X-RateLimit-Remaining', String(remaining));
+    res.set('X-RateLimit-Reset', String(Math.ceil(entry.resetAt / 1000)));
+
     if (entry.count > max) {
       const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
       res.set('Retry-After', String(retryAfterSec));
@@ -64,9 +77,14 @@ app.get('/resume', (req, res) => {
 let spotifyToken = null;
 let tokenExpiry = 0;
 
+function resetSpotifyTokenCache() {
+  spotifyToken = null;
+  tokenExpiry = 0;
+}
+
 async function getSpotifyToken(forceRefresh = false) {
   if (!forceRefresh && spotifyToken && Date.now() < tokenExpiry) {
-    return spotifyToken;
+    return { token: spotifyToken, cacheStatus: 'HIT' };
   }
 
   const clientId = process.env.SPOTIFY_CLIENT_ID;
@@ -97,7 +115,7 @@ async function getSpotifyToken(forceRefresh = false) {
   spotifyToken = data.access_token;
   tokenExpiry = Date.now() + (data.expires_in * 1000) - 60000;
 
-  return spotifyToken;
+  return { token: spotifyToken, cacheStatus: forceRefresh ? 'REFRESHED' : 'MISS' };
 }
 
 app.get('/api/spotify/search', searchRateLimiter, async (req, res) => {
@@ -117,20 +135,25 @@ app.get('/api/spotify/search', searchRateLimiter, async (req, res) => {
     }
 
     const searchUrl = `https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track,artist&limit=10`;
+    const upstreamStart = Date.now();
 
-    let token = await getSpotifyToken();
+    let { token, cacheStatus } = await getSpotifyToken();
     let searchResponse = await fetch(searchUrl, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
 
     if (searchResponse.status === 401) {
-      spotifyToken = null;
-      tokenExpiry = 0;
-      token = await getSpotifyToken(true);
+      resetSpotifyTokenCache();
+      ({ token, cacheStatus } = await getSpotifyToken(true));
       searchResponse = await fetch(searchUrl, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
     }
+
+    const upstreamLatencyMs = Math.max(0, Date.now() - upstreamStart);
+    res.set('X-Token-Cache', cacheStatus);
+    res.set('X-Upstream-Latency-Ms', String(upstreamLatencyMs));
+    res.set('X-Upstream-Status', String(searchResponse.status));
 
     const searchData = await parseJsonSafe(searchResponse);
 
@@ -235,5 +258,7 @@ if (require.main === module) {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 }
+
+app.resetSpotifyTokenCache = resetSpotifyTokenCache;
 
 module.exports = app;

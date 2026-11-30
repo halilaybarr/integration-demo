@@ -220,6 +220,83 @@ body {
     border-color: var(--spotify-green);
 }
 
+.telemetry-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 24px;
+}
+
+.telemetry-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.telemetry-item strong,
+.telemetry-item code {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.telemetry-item code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    background-color: var(--bg-dark);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+}
+
+.telemetry-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.telemetry-idle {
+    background-color: var(--bg-card);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+}
+
+.telemetry-ok {
+    background-color: rgba(29, 185, 84, 0.2);
+    color: var(--spotify-green);
+}
+
+.telemetry-warn {
+    background-color: rgba(245, 158, 11, 0.2);
+    color: #f59e0b;
+}
+
+.telemetry-error {
+    background-color: rgba(226, 33, 52, 0.2);
+    color: var(--error-red);
+}
+
+.telemetry-actions,
+.panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
 .explorer-content {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -237,7 +314,12 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     margin-bottom: 16px;
+}
+
+.panel-header .panel-title {
+    margin-bottom: 0;
 }
 
 .panel-title {

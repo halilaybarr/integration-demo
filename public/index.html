@@ -54,6 +54,20 @@
                 <button id="search-btn" class="btn btn-primary">Search</button>
             </div>
 
+            <div id="telemetry-bar" class="telemetry-bar" aria-live="polite">
+                <div class="telemetry-metrics">
+                    <span id="telemetry-status" class="telemetry-pill telemetry-idle">READY</span>
+                    <span class="telemetry-item">Latency: <strong id="telemetry-latency">—</strong></span>
+                    <span class="telemetry-item">OAuth Cache: <strong id="telemetry-cache">—</strong></span>
+                    <span class="telemetry-item">Rate Limit: <strong id="telemetry-ratelimit">—</strong></span>
+                    <span class="telemetry-item">Request ID: <code id="telemetry-request-id">—</code></span>
+                </div>
+                <div class="telemetry-actions">
+                    <button id="copy-curl-btn" type="button" class="btn btn-small">Copy cURL</button>
+                    <button id="export-postman-btn" type="button" class="btn btn-small">Export Postman</button>
+                </div>
+            </div>
+
             <div class="explorer-content">
                 <div class="results-panel">
                     <h3 class="panel-title">Results</h3>
@@ -65,7 +79,10 @@
                 <div class="json-panel">
                     <div class="panel-header">
                         <h3 class="panel-title">Raw JSON</h3>
-                        <button id="toggle-json" class="btn btn-small">Show JSON</button>
+                        <div class="panel-actions">
+                            <button id="copy-json-btn" type="button" class="btn btn-small" disabled>Copy JSON</button>
+                            <button id="toggle-json" type="button" class="btn btn-small">Show JSON</button>
+                        </div>
                     </div>
                     <pre id="json-container" class="json-container hidden"></pre>
                 </div>

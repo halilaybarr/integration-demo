@@ -3,9 +3,19 @@ const searchBtn = document.getElementById('search-btn');
 const resultsContainer = document.getElementById('results-container');
 const jsonContainer = document.getElementById('json-container');
 const toggleJsonBtn = document.getElementById('toggle-json');
+const copyJsonBtn = document.getElementById('copy-json-btn');
+const copyCurlBtn = document.getElementById('copy-curl-btn');
+const exportPostmanBtn = document.getElementById('export-postman-btn');
+const telemetryStatus = document.getElementById('telemetry-status');
+const telemetryLatency = document.getElementById('telemetry-latency');
+const telemetryCache = document.getElementById('telemetry-cache');
+const telemetryRateLimit = document.getElementById('telemetry-ratelimit');
+const telemetryRequestId = document.getElementById('telemetry-request-id');
 
 let isJsonVisible = false;
 let isSearching = false;
+let lastQuery = '';
+let lastRawJson = '';
 
 searchBtn.addEventListener('click', performSearch);
 searchInput.addEventListener('keydown', (e) => {
@@ -17,6 +27,171 @@ toggleJsonBtn.addEventListener('click', () => {
     jsonContainer.classList.toggle('hidden', !isJsonVisible);
     toggleJsonBtn.textContent = isJsonVisible ? 'Hide JSON' : 'Show JSON';
 });
+
+async function copyTextWithFeedback(text, button, successLabel) {
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'absolute';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+    }
+
+    const originalLabel = button.dataset.originalLabel || button.textContent;
+    button.dataset.originalLabel = originalLabel;
+    button.textContent = successLabel;
+    clearTimeout(button._feedbackTimer);
+    button._feedbackTimer = setTimeout(() => {
+        button.textContent = originalLabel;
+    }, 1600);
+}
+
+function getActiveQuery() {
+    return (searchInput.value.trim() || lastQuery || 'Daft Punk');
+}
+
+function buildCurlCommand(query) {
+    const encoded = encodeURIComponent(query);
+    return [
+        `curl -i -G "https://api.spotify.com/v1/search" \\`,
+        `  --data-urlencode "q=${query.replace(/"/g, '\\"')}" \\`,
+        `  --data-urlencode "type=track,artist" \\`,
+        `  --data-urlencode "limit=10" \\`,
+        `  -H "Authorization: Bearer <YOUR_SPOTIFY_ACCESS_TOKEN>"`,
+        ``,
+        `# Or hit this app's proxy endpoint directly:`,
+        `curl -i "${window.location.origin}/api/spotify/search?q=${encoded}"`
+    ].join('\n');
+}
+
+function buildPostmanCollection(query) {
+    return {
+        info: {
+            name: 'SE Playground — Spotify API Integration',
+            description: 'Generated from SE Playground by Halil Aybar. Run step 1 to fetch an OAuth 2.0 Client Credentials token, then run step 2 to search the Spotify catalog.',
+            schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'
+        },
+        variable: [
+            { key: 'spotify_client_id', value: '<YOUR_SPOTIFY_CLIENT_ID>' },
+            { key: 'spotify_client_secret', value: '<YOUR_SPOTIFY_CLIENT_SECRET>' },
+            { key: 'spotify_access_token', value: '<PASTE_ACCESS_TOKEN_FROM_STEP_1>' },
+            { key: 'search_query', value: query }
+        ],
+        item: [
+            {
+                name: '1. Get OAuth 2.0 Token (Client Credentials)',
+                request: {
+                    method: 'POST',
+                    header: [
+                        { key: 'Content-Type', value: 'application/x-www-form-urlencoded' }
+                    ],
+                    auth: {
+                        type: 'basic',
+                        basic: [
+                            { key: 'username', value: '{{spotify_client_id}}', type: 'string' },
+                            { key: 'password', value: '{{spotify_client_secret}}', type: 'string' }
+                        ]
+                    },
+                    body: {
+                        mode: 'urlencoded',
+                        urlencoded: [
+                            { key: 'grant_type', value: 'client_credentials', type: 'text' }
+                        ]
+                    },
+                    url: {
+                        raw: 'https://accounts.spotify.com/api/token',
+                        protocol: 'https',
+                        host: ['accounts', 'spotify', 'com'],
+                        path: ['api', 'token']
+                    }
+                }
+            },
+            {
+                name: '2. Search Spotify Catalog',
+                request: {
+                    method: 'GET',
+                    header: [
+                        { key: 'Authorization', value: 'Bearer {{spotify_access_token}}' }
+                    ],
+                    url: {
+                        raw: `https://api.spotify.com/v1/search?q={{search_query}}&type=track,artist&limit=10`,
+                        protocol: 'https',
+                        host: ['api', 'spotify', 'com'],
+                        path: ['v1', 'search'],
+                        query: [
+                            { key: 'q', value: '{{search_query}}' },
+                            { key: 'type', value: 'track,artist' },
+                            { key: 'limit', value: '10' }
+                        ]
+                    }
+                }
+            }
+        ]
+    };
+}
+
+copyCurlBtn.addEventListener('click', () => {
+    const cmd = buildCurlCommand(getActiveQuery());
+    copyTextWithFeedback(cmd, copyCurlBtn, 'Copied cURL!');
+});
+
+exportPostmanBtn.addEventListener('click', () => {
+    const collection = buildPostmanCollection(getActiveQuery());
+    const blob = new Blob([JSON.stringify(collection, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'se-playground-spotify.postman_collection.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    const originalLabel = exportPostmanBtn.dataset.originalLabel || exportPostmanBtn.textContent;
+    exportPostmanBtn.dataset.originalLabel = originalLabel;
+    exportPostmanBtn.textContent = 'Exported!';
+    clearTimeout(exportPostmanBtn._feedbackTimer);
+    exportPostmanBtn._feedbackTimer = setTimeout(() => {
+        exportPostmanBtn.textContent = originalLabel;
+    }, 1600);
+});
+
+copyJsonBtn.addEventListener('click', () => {
+    if (!lastRawJson) return;
+    copyTextWithFeedback(lastRawJson, copyJsonBtn, 'Copied JSON!');
+});
+
+function updateTelemetry({ status, statusText, totalMs, upstreamMs, tokenCache, rateRemaining, rateLimit, requestId }) {
+    const label = status ? `${status}${statusText ? ` ${statusText}` : ''}` : 'NETWORK ERR';
+    telemetryStatus.textContent = label;
+    telemetryStatus.className = 'telemetry-pill ' + (
+        status >= 200 && status < 300
+            ? 'telemetry-ok'
+            : status >= 400 && status < 500
+                ? 'telemetry-warn'
+                : 'telemetry-error'
+    );
+
+    if (upstreamMs !== null && upstreamMs !== undefined) {
+        telemetryLatency.textContent = `${upstreamMs}ms upstream (${totalMs}ms total)`;
+    } else if (totalMs !== null && totalMs !== undefined) {
+        telemetryLatency.textContent = `${totalMs}ms`;
+    } else {
+        telemetryLatency.textContent = '—';
+    }
+
+    telemetryCache.textContent = tokenCache || '—';
+    telemetryRateLimit.textContent = (rateRemaining !== null && rateLimit !== null)
+        ? `${rateRemaining}/${rateLimit} left`
+        : '—';
+    telemetryRequestId.textContent = requestId || '—';
+}
 
 async function readJsonResponse(response) {
     const text = await response.text();
@@ -86,15 +261,32 @@ async function performSearch() {
         return;
     }
 
+    lastQuery = query;
     isSearching = true;
     searchBtn.disabled = true;
     searchInput.disabled = true;
     searchBtn.textContent = 'Searching...';
     setResultsMessage('Loading...');
 
+    const startedAt = performance.now();
+    let receivedHttpResponse = false;
+
     try {
         const searchResponse = await fetch(`/api/spotify/search?q=${encodeURIComponent(query)}`);
+        receivedHttpResponse = true;
+        const totalMs = Math.round(performance.now() - startedAt);
         const searchData = await readJsonResponse(searchResponse);
+
+        updateTelemetry({
+            status: searchResponse.status,
+            statusText: searchResponse.statusText,
+            totalMs,
+            upstreamMs: searchResponse.headers.get('X-Upstream-Latency-Ms'),
+            tokenCache: searchResponse.headers.get('X-Token-Cache'),
+            rateRemaining: searchResponse.headers.get('X-RateLimit-Remaining'),
+            rateLimit: searchResponse.headers.get('X-RateLimit-Limit'),
+            requestId: searchResponse.headers.get('X-Request-Id')
+        });
 
         if (!searchResponse.ok) {
             throw new Error(searchData?.error || 'Search failed');
@@ -105,6 +297,18 @@ async function performSearch() {
 
     } catch (error) {
         console.error('Search error:', error);
+        if (!receivedHttpResponse) {
+            updateTelemetry({
+                status: 0,
+                statusText: '',
+                totalMs: Math.round(performance.now() - startedAt),
+                upstreamMs: null,
+                tokenCache: null,
+                rateRemaining: null,
+                rateLimit: null,
+                requestId: null
+            });
+        }
         setResultsMessage(`Error: ${error.message}`);
     } finally {
         isSearching = false;
@@ -155,7 +359,9 @@ function displayResults(data) {
 }
 
 function displayJSON(data) {
-    jsonContainer.textContent = JSON.stringify(data, null, 2);
+    lastRawJson = JSON.stringify(data, null, 2);
+    jsonContainer.textContent = lastRawJson;
+    copyJsonBtn.disabled = false;
 }
 
 const chatMessages = document.getElementById('chat-messages');
