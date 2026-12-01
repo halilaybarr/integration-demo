@@ -1,10 +1,14 @@
 # SE Playground
 
+[![CI](https://github.com/halilaybarr/integration-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/halilaybarr/integration-demo/actions/workflows/ci.yml)
+
 **Halil Aybar** — *APIs, customers, and the chaos in between.*
 
 🚀 **[Live Demo](https://integration-demo-dun.vercel.app/)** · [Resume](https://integration-demo-dun.vercel.app/resume)
 
 Search for an artist, then head to the SE Simulator and try to debug a broken webhook. It's a real API and a real AI — not a mockup.
+
+[![SE Playground preview](./docs/preview.png)](https://integration-demo-dun.vercel.app/)
 
 ---
 
@@ -78,20 +82,29 @@ npm start
 
 Open `http://localhost:3000`
 
+### 4. Run tests
+```bash
+npm test
+```
+
+Runs Node's built-in test runner (`test/server.test.js`) covering `/health`, OAuth token cache telemetry (`MISS` → `HIT` → `REFRESHED`), rate-limit headers, `HMAC-SHA256` webhook signing/verification & replay protection, and chat system-prompt sanitization — with zero external API keys required.
+
 ---
 
 ## 📁 Project Structure
 
 ```
 se-playground/
-├── server.js           # Express proxy — keeps API secrets off the frontend
+├── .github/workflows/ci.yml # Automated Node 20 & 22 CI test workflow
+├── server.js                # Express proxy — keeps API secrets off the frontend
+├── test/server.test.js      # Unit & API tests (Node built-in test runner)
 ├── public/
-│   ├── index.html      # Single-page layout
-│   ├── styles.css      # Spotify-inspired dark UI
-│   ├── app.js          # Frontend logic — API calls, chat loop, dashboard
-│   └── resume.html     # Resume page
-├── .env.example        # Credential template
-├── vercel.json         # Vercel deployment config
+│   ├── index.html           # Single-page layout
+│   ├── styles.css           # Spotify-inspired dark UI
+│   ├── app.js               # Frontend logic — API calls, chat loop, dashboard
+│   └── resume.html          # Resume page
+├── .env.example             # Credential template
+├── vercel.json              # Vercel deployment config
 └── package.json
 ```
 
