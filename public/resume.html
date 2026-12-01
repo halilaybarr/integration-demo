@@ -103,6 +103,19 @@
             white-space: nowrap;
         }
 
+        .resume-entry-links {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px 10px;
+            white-space: normal;
+        }
+
+        .resume-entry-links-sep {
+            color: var(--text-secondary);
+            opacity: 0.55;
+        }
+
         .resume-entry-date a {
             color: var(--spotify-green);
             text-decoration: none;
@@ -397,21 +410,47 @@
 
             <div class="resume-entry">
                 <div class="resume-entry-header">
-                    <div class="resume-entry-title">Solutions Engineer Demo — integration-demo</div>
-                    <div class="resume-entry-date"><a href="https://integration-demo-dun.vercel.app" target="_blank" rel="noopener noreferrer">integration-demo-dun.vercel.app →</a></div>
+                    <div class="resume-entry-title">SE Playground — Interactive Solutions Engineering Demo</div>
+                    <div class="resume-entry-date resume-entry-links">
+                        <a href="https://integration-demo-dun.vercel.app" target="_blank" rel="noopener noreferrer">Live Demo →</a>
+                        <span class="resume-entry-links-sep" aria-hidden="true">·</span>
+                        <a href="https://github.com/halilaybarr/integration-demo" target="_blank" rel="noopener noreferrer">GitHub →</a>
+                    </div>
                 </div>
                 <ul>
-                    <li>Built a Node.js/Express application pairing an OpenAI-driven "difficult customer" chat simulator with Spotify API track lookups, designed to demonstrate the technical troubleshooting and customer de-escalation skillset core to solutions engineering.</li>
+                    <li>Built a live <strong>Spotify API Explorer</strong> with real-time HTTP diagnostics (status codes, upstream latency, OAuth token cache telemetry, rate-limit headers, and <code>X-Request-Id</code>), raw JSON inspection, and one-click <code>cURL</code> &amp; Postman Collection v2.1 export.</li>
+                    <li>Engineered a server-side <strong>Webhook Signature &amp; Replay Debugger</strong> (<code>HMAC-SHA256</code> with <code>crypto.timingSafeEqual</code> and ±5-minute replay protection) paired with a Chart.js <strong>Integration Health Dashboard</strong> and live incident simulator.</li>
+                    <li>Created an OpenAI-powered <strong>SE Scenario Simulator</strong> for debugging a broken enterprise webhook, backed by automated Node.js/Express unit tests and deployed on Vercel.</li>
                 </ul>
             </div>
 
             <div class="resume-entry">
                 <div class="resume-entry-header">
-                    <div class="resume-entry-title">News Explorer (Capstone) — news-explorer-api</div>
-                    <div class="resume-entry-date"><a href="https://github.com/halilaybarr/news-explorer-api" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
+                    <div class="resume-entry-title">News Explorer — Full-Stack News Aggregator &amp; REST API</div>
+                    <div class="resume-entry-date resume-entry-links">
+                        <a href="https://visionary-semifreddo-188112.netlify.app/" target="_blank" rel="noopener noreferrer">Live Demo →</a>
+                        <span class="resume-entry-links-sep" aria-hidden="true">·</span>
+                        <a href="https://github.com/halilaybarr/Final-Project" target="_blank" rel="noopener noreferrer">Frontend →</a>
+                        <span class="resume-entry-links-sep" aria-hidden="true">·</span>
+                        <a href="https://github.com/halilaybarr/news-explorer-api" target="_blank" rel="noopener noreferrer">API →</a>
+                    </div>
                 </div>
                 <ul>
-                    <li>Built a backend REST API for a full-stack news aggregator, implementing JWT-based authentication and MongoDB data persistence as a TripleTen graduation capstone project.</li>
+                    <li>Built a React/Vite frontend powered by a zero-dependency <strong>Netlify serverless <code>/api/news</code> proxy</strong> that aggregates live global editorial feeds (The Guardian, WIRED, NYT, BBC, TechCrunch, NPR, Google News) with server-side NewsAPI support and 5-minute CDN edge caching.</li>
+                    <li>Shipped an editorial reading experience featuring a slide-over <strong>Quick-Read Drawer</strong>, system-aware <strong>Light/Dark mode</strong>, shareable <code>/?q=</code> search URLs, date-range and publisher filters, saved reading list with keyword filters, and Undo toast notifications.</li>
+                    <li>Production-hardened the <strong>Node.js / Express 5 / MongoDB</strong> REST API with JWT + <code>bcryptjs</code> authentication, Helmet security headers, rate limiting, interactive <strong>OpenAPI 3.0 / Swagger UI</strong> docs (<code>/docs</code>), Docker Compose, Jest + Supertest integration tests, and GitHub Actions CI.</li>
+                </ul>
+            </div>
+
+            <div class="resume-entry">
+                <div class="resume-entry-header">
+                    <div class="resume-entry-title">Support Playbook — API Integration Dashboard</div>
+                    <div class="resume-entry-date resume-entry-links">
+                        <a href="https://github.com/halilaybarr/Project" target="_blank" rel="noopener noreferrer">GitHub →</a>
+                    </div>
+                </div>
+                <ul>
+                    <li>Built a React + Express internal <strong>Technical Solutions Engineer</strong> workbench that unifies customer ticket triage, live platform status checks, knowledge-base article search, and reusable response macros into a single interface to reduce time-to-first-response.</li>
                 </ul>
             </div>
         </div>
